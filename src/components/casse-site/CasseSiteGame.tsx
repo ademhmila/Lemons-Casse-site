@@ -13,7 +13,7 @@ const INITIAL_LIVES = 3;
 
 type GamePhase = 'playing' | 'victory' | 'gameover';
 type BrickKind = 'ui' | 'ads' | 'code' | 'data';
-type PowerUpKind = 'triple' | 'shield' | 'pierce';
+type PowerUpKind = 'triple' | 'shield' | 'pierce' | 'trap_bomb' | 'trap_glitch';
 
 interface BrickTemplate {
   label: string;
@@ -84,6 +84,20 @@ interface ParticleEntity {
   vx: number;
   vy: number;
   size: number;
+  life: number;
+  maxLife: number;
+  color: string;
+}
+
+interface ShardEntity {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  w: number;
+  h: number;
+  rot: number;
+  vRot: number;
   life: number;
   maxLife: number;
   color: string;
@@ -314,6 +328,7 @@ export function CasseSiteGame({ onClose }: CasseSiteGameProps) {
     const meteors: MeteorEntity[] = [];
     const powerUps: PowerUpEntity[] = [];
     const particles: ParticleEntity[] = [];
+    const shards: ShardEntity[] = [];
     const floatingTexts: FloatingText[] = [];
 
     const boss: BossState = {
@@ -349,6 +364,7 @@ export function CasseSiteGame({ onClose }: CasseSiteGameProps) {
       hasShield: false,
       tripleTimer: 0,
       pierceTimer: 0,
+      jammedTimer: 0,
       invulnTimer: 0,
     };
 
@@ -418,6 +434,34 @@ export function CasseSiteGame({ onClose }: CasseSiteGameProps) {
       }
     };
 
+    const spawnBrickShards = (b: BrickEntity) => {
+      const cols = 3;
+      const rows = 2;
+      const chunkW = b.width / cols;
+      const chunkH = b.height / rows;
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          if (shards.length >= 90) shards.shift();
+          const cx = b.x + c * chunkW + chunkW / 2;
+          const cy = b.y + r * chunkH + chunkH / 2;
+          const dirX = c - 1 + (Math.random() - 0.5) * 0.9;
+          shards.push({
+            x: cx,
+            y: cy,
+            vx: dirX * (95 + Math.random() * 130) - speed * 0.15,
+            vy: -90 - Math.random() * 150 + r * 40,
+            w: chunkW * (0.72 + Math.random() * 0.25),
+            h: chunkH * (0.72 + Math.random() * 0.25),
+            rot: (Math.random() - 0.5) * 0.5,
+            vRot: (Math.random() - 0.5) * 14,
+            life: 0.65 + Math.random() * 0.25,
+            maxLife: 0.9,
+            color: b.color,
+          });
+        }
+      }
+    };
+
     const spawnBrickWave = () => {
       const available = BRICK_CATALOG.filter((b) => b.minLevel <= Math.min(3, level));
       const lanes = 3;
@@ -452,7 +496,7 @@ export function CasseSiteGame({ onClose }: CasseSiteGameProps) {
           kind: 'shield',
           x,
           y,
-          vy: 150,
+          vy: 165,
           size: 26,
           label: '🛡️',
           color: '#38bdf8',
@@ -462,20 +506,40 @@ export function CasseSiteGame({ onClose }: CasseSiteGameProps) {
           kind: 'pierce',
           x,
           y,
-          vy: 150,
+          vy: 165,
           size: 26,
           label: '🔥',
           color: '#f97316',
         });
-      } else {
+      } else if (kind === 'triple') {
         powerUps.push({
           kind: 'triple',
           x,
           y,
-          vy: 150,
+          vy: 165,
           size: 26,
           label: '⚡',
           color: '#facc15',
+        });
+      } else if (kind === 'trap_bomb') {
+        powerUps.push({
+          kind: 'trap_bomb',
+          x,
+          y,
+          vy: 195,
+          size: 28,
+          label: '💣',
+          color: '#ef4444',
+        });
+      } else {
+        powerUps.push({
+          kind: 'trap_glitch',
+          x,
+          y,
+          vy: 185,
+          size: 28,
+          label: '☣️',
+          color: '#a855f7',
         });
       }
     };
@@ -484,25 +548,21 @@ export function CasseSiteGame({ onClose }: CasseSiteGameProps) {
       const cx = brokenBrick.x + brokenBrick.width / 2;
       const cy = brokenBrick.y + brokenBrick.height / 2;
 
-      // Condition 1: Every 5x combo guarantees Fire or Triple Shot
-      if (currentCombo > 0 && currentCombo % 5 === 0) {
-        spawnPowerUp(currentCombo % 10 === 0 ? 'pierce' : 'triple', cx, cy);
+      // Traps (Pièges): 18% chance on brick break (24% on armored bricks)
+      const trapChance = brokenBrick.maxHp >= 2 ? 0.24 : 0.15;
+      if (Math.random() < trapChance) {
+        spawnPowerUp(Math.random() < 0.58 ? 'trap_bomb' : 'trap_glitch', cx, cy);
         return;
       }
 
-      // Condition 2: Breaking armored bricks (2+ HP) has 38% chance to drop Shield or Fire
-      if (brokenBrick.maxHp >= 2 && Math.random() < 0.38) {
-        if (!dino.hasShield && Math.random() < 0.6) {
-          spawnPowerUp('shield', cx, cy);
-        } else {
-          spawnPowerUp('pierce', cx, cy);
-        }
+      // Rare Power-Ups: every 10x combo OR 14% on heavy 3+ HP bricks
+      if (currentCombo > 0 && currentCombo % 10 === 0) {
+        spawnPowerUp(currentCombo % 20 === 0 ? 'pierce' : 'triple', cx, cy);
         return;
       }
 
-      // Condition 3: Small 10% luck drop on 1-HP bricks
-      if (Math.random() < 0.1) {
-        spawnPowerUp(!dino.hasShield ? 'shield' : 'triple', cx, cy);
+      if (brokenBrick.maxHp >= 3 && Math.random() < 0.14) {
+        spawnPowerUp(!dino.hasShield ? 'shield' : 'pierce', cx, cy);
       }
     };
 
@@ -540,7 +600,7 @@ export function CasseSiteGame({ onClose }: CasseSiteGameProps) {
         });
       });
 
-      shootCooldown = 0.14;
+      shootCooldown = dino.jammedTimer > 0 ? 0.42 : 0.14;
       sound.playShoot();
       spawnParticles(startX, startY, shotColor, 3);
     };
@@ -716,6 +776,24 @@ export function CasseSiteGame({ onClose }: CasseSiteGameProps) {
         }
       }
 
+      for (let i = shards.length - 1; i >= 0; i--) {
+        const sh = shards[i];
+        sh.life -= dt;
+        if (sh.life <= 0) {
+          shards.splice(i, 1);
+        } else {
+          sh.x += sh.vx * dt;
+          sh.y += sh.vy * dt;
+          sh.vy += 620 * dt;
+          sh.rot += sh.vRot * dt;
+          if (sh.y > groundY - 4) {
+            sh.y = groundY - 4;
+            sh.vy = -Math.abs(sh.vy) * 0.32;
+            sh.vx *= 0.72;
+          }
+        }
+      }
+
       for (let i = floatingTexts.length - 1; i >= 0; i--) {
         const ft = floatingTexts[i];
         ft.life -= dt;
@@ -753,6 +831,7 @@ export function CasseSiteGame({ onClose }: CasseSiteGameProps) {
       if (shakeTimer > 0) shakeTimer -= dt;
       if (dino.tripleTimer > 0) dino.tripleTimer -= dt;
       if (dino.pierceTimer > 0) dino.pierceTimer -= dt;
+      if (dino.jammedTimer > 0) dino.jammedTimer -= dt;
       if (dino.invulnTimer > 0) dino.invulnTimer -= dt;
 
       if (comboTimer > 0) {
@@ -821,14 +900,29 @@ export function CasseSiteGame({ onClose }: CasseSiteGameProps) {
             pu.size,
           )
         ) {
-          if (pu.kind === 'triple') {
-            dino.tripleTimer = 8;
+          if (pu.kind === 'trap_bomb') {
+            addFloatingText(pu.x, pu.y - 10, '💣 PIÈGE !', '#ef4444');
+            spawnParticles(pu.x + pu.size / 2, pu.y + pu.size / 2, '#ef4444', 18);
+            powerUps.splice(i, 1);
+            handlePlayerDamage();
+            if (phase !== 'playing') return;
+            continue;
+          } else if (pu.kind === 'trap_glitch') {
+            dino.jammedTimer = 2.5;
+            sound.playBossHit();
+            triggerShake(0.14, 5);
+            addFloatingText(pu.x, pu.y - 10, '☣️ TIR RALENTI !', '#a855f7');
+            spawnParticles(pu.x + pu.size / 2, pu.y + pu.size / 2, '#a855f7', 14);
+            powerUps.splice(i, 1);
+            continue;
+          } else if (pu.kind === 'triple') {
+            dino.tripleTimer = 6;
             addFloatingText(pu.x, pu.y - 10, '⚡ TRIPLE TIR !', '#facc15');
           } else if (pu.kind === 'shield') {
             dino.hasShield = true;
             addFloatingText(pu.x, pu.y - 10, '🛡️ PROTECTION !', '#38bdf8');
           } else {
-            dino.pierceTimer = 8;
+            dino.pierceTimer = 6;
             addFloatingText(pu.x, pu.y - 10, '🔥 SUPER LASER !', '#f97316');
           }
           sound.playVictory();
@@ -917,7 +1011,8 @@ export function CasseSiteGame({ onClose }: CasseSiteGameProps) {
 
               sound.playBrickBreak();
               triggerShake(0.11, 5);
-              spawnParticles(b.x + b.width / 2, b.y + b.height / 2, b.color, 14);
+              spawnBrickShards(b);
+              spawnParticles(b.x + b.width / 2, b.y + b.height / 2, b.color, 10);
               addFloatingText(
                 b.x + b.width / 2,
                 b.y,
@@ -1032,25 +1127,25 @@ export function CasseSiteGame({ onClose }: CasseSiteGameProps) {
         }
       }
 
-      // Obstacles (scaled by level)
-      if (!boss.active) {
-        obstacleSpawnTimer -= dt;
-        if (obstacleSpawnTimer <= 0) {
-          const isAir = score >= 150 && Math.random() < 0.44;
-          obstacles.push({
-            kind: isAir ? 'air' : 'ground',
-            x: viewportW + 40,
-            y: isAir ? groundY - 64 : groundY - 42,
-            width: isAir ? 76 : 66,
-            height: isAir ? 28 : 42,
-            label: isAir
-              ? AIR_LABELS[Math.floor(Math.random() * AIR_LABELS.length)]
-              : GROUND_LABELS[Math.floor(Math.random() * GROUND_LABELS.length)],
-            bobPhase: Math.random() * Math.PI * 2,
-          });
-          const baseDelay = Math.max(0.75, 1.7 - level * 0.25);
-          obstacleSpawnTimer = baseDelay + Math.random() * 0.65;
-        }
+      // Endless obstacles (continuous throughout the entire game, even during Boss)
+      obstacleSpawnTimer -= dt;
+      if (obstacleSpawnTimer <= 0) {
+        const isAir = score >= 150 && Math.random() < 0.44;
+        obstacles.push({
+          kind: isAir ? 'air' : 'ground',
+          x: viewportW + 40,
+          y: isAir ? groundY - 64 : groundY - 42,
+          width: isAir ? 76 : 66,
+          height: isAir ? 28 : 42,
+          label: isAir
+            ? AIR_LABELS[Math.floor(Math.random() * AIR_LABELS.length)]
+            : GROUND_LABELS[Math.floor(Math.random() * GROUND_LABELS.length)],
+          bobPhase: Math.random() * Math.PI * 2,
+        });
+        const baseDelay = boss.active
+          ? Math.max(1.15, 1.8 - level * 0.12)
+          : Math.max(0.75, 1.65 - level * 0.22);
+        obstacleSpawnTimer = baseDelay + Math.random() * 0.65;
       }
 
       const dinoHitX = dino.x + 7;
@@ -1293,6 +1388,18 @@ export function CasseSiteGame({ onClose }: CasseSiteGameProps) {
             3,
           );
         }
+
+        if (b.hp < b.maxHp) {
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(b.x + 14, b.y + 2);
+          ctx.lineTo(b.x + 26, b.y + 13);
+          ctx.lineTo(b.x + 18, b.y + 24);
+          ctx.moveTo(b.x + b.width - 18, b.y + 4);
+          ctx.lineTo(b.x + b.width - 28, b.y + 18);
+          ctx.stroke();
+        }
       }
 
       for (const pu of powerUps) {
@@ -1412,6 +1519,20 @@ export function CasseSiteGame({ onClose }: CasseSiteGameProps) {
 
       drawDino();
 
+      for (const sh of shards) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, sh.life / sh.maxLife);
+        ctx.translate(sh.x, sh.y);
+        ctx.rotate(sh.rot);
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+        ctx.fillRect(-sh.w / 2, -sh.h / 2, sh.w, sh.h);
+        ctx.strokeStyle = sh.color;
+        ctx.lineWidth = 2;
+        ctx.strokeRect(-sh.w / 2, -sh.h / 2, sh.w, sh.h);
+        ctx.restore();
+      }
+      ctx.globalAlpha = 1;
+
       for (const p of particles) {
         ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
         ctx.fillStyle = p.color;
@@ -1466,6 +1587,11 @@ export function CasseSiteGame({ onClose }: CasseSiteGameProps) {
       if (dino.pierceTimer > 0) {
         ctx.fillStyle = '#f97316';
         ctx.fillText(`🔥 LASER (${Math.ceil(dino.pierceTimer)}s)`, badgeX, 100);
+        badgeX += 120;
+      }
+      if (dino.jammedTimer > 0) {
+        ctx.fillStyle = '#c084fc';
+        ctx.fillText(`☣️ TIR RALENTI (${Math.ceil(dino.jammedTimer)}s)`, badgeX, 100);
       }
 
       ctx.textAlign = 'center';
