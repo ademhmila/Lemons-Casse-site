@@ -4,8 +4,10 @@
  */
 export class RetroSoundEngine {
   private ctx: AudioContext | null = null;
+  private compressor: DynamicsCompressorNode | null = null;
   private muted = false;
   private noiseBuffer: AudioBuffer | null = null;
+  private lastPlayed = new Map<string, number>();
 
   public isMuted(): boolean {
     return this.muted;
@@ -18,6 +20,14 @@ export class RetroSoundEngine {
   public toggleMute(): boolean {
     this.muted = !this.muted;
     return this.muted;
+  }
+
+  private canPlay(key: string, minIntervalMs = 38): boolean {
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const prev = this.lastPlayed.get(key) ?? -Infinity;
+    if (now - prev < minIntervalMs) return false;
+    this.lastPlayed.set(key, now);
+    return true;
   }
 
   private ensureContext(): AudioContext | null {
@@ -33,6 +43,14 @@ export class RetroSoundEngine {
     if (!this.ctx || this.ctx.state === 'closed') {
       this.ctx = new AudioCtx();
       this.noiseBuffer = null;
+      const comp = this.ctx.createDynamicsCompressor();
+      comp.threshold.setValueAtTime(-14, this.ctx.currentTime);
+      comp.knee.setValueAtTime(12, this.ctx.currentTime);
+      comp.ratio.setValueAtTime(6, this.ctx.currentTime);
+      comp.attack.setValueAtTime(0.003, this.ctx.currentTime);
+      comp.release.setValueAtTime(0.12, this.ctx.currentTime);
+      comp.connect(this.ctx.destination);
+      this.compressor = comp;
     }
 
     if (this.ctx.state === 'suspended') {
@@ -46,7 +64,7 @@ export class RetroSoundEngine {
     if (this.noiseBuffer && this.noiseBuffer.sampleRate === ctx.sampleRate) {
       return this.noiseBuffer;
     }
-    const length = Math.floor(ctx.sampleRate * 0.16);
+    const length = Math.floor(ctx.sampleRate * 0.65);
     const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
     const data = buffer.getChannelData(0);
     for (let i = 0; i < length; i++) {
@@ -82,7 +100,7 @@ export class RetroSoundEngine {
     gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
 
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(this.compressor ?? ctx.destination);
 
     osc.onended = () => {
       osc.disconnect();
@@ -93,13 +111,20 @@ export class RetroSoundEngine {
     osc.stop(now + duration + 0.01);
   }
 
-  private playNoise(duration: number, filterFreq: number, volume: number): void {
+  private playNoise(
+    duration: number,
+    filterFreq: number,
+    volume: number,
+    delay = 0,
+  ): void {
     const ctx = this.ensureContext();
     if (!ctx) return;
 
-    const now = ctx.currentTime;
+    const now = ctx.currentTime + delay;
+    const buffer = this.getNoiseBuffer(ctx);
+    const clampedDuration = Math.min(duration, buffer.duration);
     const source = ctx.createBufferSource();
-    source.buffer = this.getNoiseBuffer(ctx);
+    source.buffer = buffer;
 
     const filter = ctx.createBiquadFilter();
     filter.type = 'bandpass';
@@ -107,11 +132,11 @@ export class RetroSoundEngine {
 
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(volume, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + clampedDuration);
 
     source.connect(filter);
     filter.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(this.compressor ?? ctx.destination);
 
     source.onended = () => {
       source.disconnect();
@@ -120,28 +145,70 @@ export class RetroSoundEngine {
     };
 
     source.start(now);
-    source.stop(now + duration);
+    source.stop(now + clampedDuration);
   }
 
   public playJump(): void {
+    if (!this.canPlay('jump', 50)) return;
     this.playTone(230, 580, 0.11, 'square', 0.08);
   }
 
   public playShoot(): void {
-    this.playTone(840, 210, 0.085, 'sawtooth', 0.07);
+    if (!this.canPlay('shoot', 38)) return;
+    this.playTone(840, 210, 0.085, 'sawtooth', 0.065);
   }
 
-  public playBrickBreak(): void {
-    this.playTone(460, 140, 0.1, 'square', 0.09);
-    this.playNoise(0.09, 950, 0.09);
+  public playBrickBreak(combo = 1): void {
+    if (!this.canPlay('brickBreak', 38)) return;
+    const pitchBoost = Math.min(1.65, 1 + Math.max(0, combo - 1) * 0.045);
+    this.playTone(460 * pitchBoost, 140 * pitchBoost, 0.1, 'square', 0.09);
+    this.playNoise(0.09, Math.min(2800, 950 * pitchBoost), 0.09);
+  }
+
+  public playSlam(): void {
+    if (!this.canPlay('slam', 70)) return;
+    this.playTone(155, 36, 0.25, 'triangle', 0.16);
+    this.playTone(110, 32, 0.2, 'sawtooth', 0.09);
+    this.playNoise(0.22, 380, 0.14);
+  }
+
+  public playChainBlast(): void {
+    if (!this.canPlay('chainBlast', 45)) return;
+    this.playTone(260, 48, 0.22, 'sawtooth', 0.13);
+    this.playNoise(0.28, 720, 0.15);
+  }
+
+  public playTakssirActivate(): void {
+    if (!this.canPlay('takssir', 90)) return;
+    this.playTone(220, 660, 0.22, 'sawtooth', 0.11, 0);
+    this.playTone(330, 880, 0.24, 'square', 0.1, 0.05);
+    this.playNoise(0.24, 1400, 0.12);
+  }
+
+  public playPowerUp(): void {
+    if (!this.canPlay('powerUp', 50)) return;
+    const notes = [523.25, 659.25, 783.99];
+    notes.forEach((freq, idx) => {
+      this.playTone(freq, freq * 1.04, 0.08, 'square', 0.08, idx * 0.055);
+    });
+  }
+
+  public playScreenShatter(): void {
+    if (!this.canPlay('shatter', 120)) return;
+    this.playTone(145, 42, 0.28, 'sawtooth', 0.14, 0);
+    this.playTone(1320, 420, 0.16, 'square', 0.08, 0.01);
+    this.playNoise(0.52, 2400, 0.16, 0);
+    this.playNoise(0.38, 1100, 0.12, 0.06);
   }
 
   public playMeteorAlert(): void {
+    if (!this.canPlay('meteorAlert', 80)) return;
     this.playTone(880, 880, 0.065, 'square', 0.06, 0);
     this.playTone(1046, 1046, 0.075, 'square', 0.06, 0.1);
   }
 
   public playBossHit(): void {
+    if (!this.canPlay('bossHit', 40)) return;
     this.playTone(190, 58, 0.16, 'sawtooth', 0.12);
     this.playNoise(0.14, 520, 0.11);
   }
@@ -169,6 +236,11 @@ export class RetroSoundEngine {
 
   public dispose(): void {
     this.noiseBuffer = null;
+    this.lastPlayed.clear();
+    if (this.compressor) {
+      this.compressor.disconnect();
+      this.compressor = null;
+    }
     if (this.ctx) {
       const ctxToClose = this.ctx;
       this.ctx = null;

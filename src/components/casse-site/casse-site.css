@@ -34,13 +34,12 @@
   padding: 6px 12px;
   border-radius: 10px;
   border: 1px solid rgba(255, 255, 255, 0.24);
-  background: rgba(15, 23, 42, 0.88);
+  background: rgba(15, 23, 42, 0.94);
   color: #f8fafc;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 0.85rem;
   font-weight: 700;
   cursor: pointer;
-  backdrop-filter: blur(8px);
   transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
@@ -222,4 +221,126 @@
 
 .casse-site-btn--secondary:hover {
   background: rgba(71, 85, 105, 0.95);
+}
+
+/* Character Select Overlay */
+.casse-site-select-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10001;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: radial-gradient(circle at 50% 25%, rgba(56, 189, 248, 0.16), rgba(4, 7, 18, 0.92));
+  backdrop-filter: blur(8px);
+}
+
+.casse-site-select-card {
+  width: min(94vw, 560px);
+  padding: 28px;
+  border-radius: 20px;
+  background: #0f172a;
+  border: 2px solid rgba(56, 189, 248, 0.5);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  text-align: center;
+}
+
+.casse-site-select-title {
+  margin: 0;
+  font-size: 1.55rem;
+  font-weight: 800;
+  color: #f8fafc;
+}
+
+.casse-site-select-sub {
+  margin: 0;
+  font-size: 0.92rem;
+  color: #94a3b8;
+}
+
+.casse-site-select-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.casse-site-char-btn {
+  padding: 18px 14px;
+  border-radius: 16px;
+  border: 2px solid rgba(148, 163, 184, 0.28);
+  background: rgba(30, 41, 59, 0.85);
+  color: #f8fafc;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  transition: transform 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.casse-site-char-btn:hover {
+  transform: translateY(-2px);
+  border-color: #facc15;
+  background: rgba(30, 41, 59, 1);
+}
+
+.casse-site-char-btn:focus-visible {
+  outline: 3px solid #facc15;
+  outline-offset: 2px;
+}
+
+.casse-site-char-emoji {
+  font-size: 2.2rem;
+}
+
+.casse-site-char-name {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #facc15;
+}
+
+.casse-site-char-desc {
+  font-size: 0.8rem;
+  color: #cbd5e1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .casse-site-char-btn:hover {
+    transform: none;
+  }
+}
+
+@media (max-width: 540px) {
+  .casse-site-hud-controls {
+    top: 10px;
+    right: 10px;
+    gap: 6px;
+  }
+
+  .casse-site-hud-btn {
+    padding: 5px 10px;
+    font-size: 0.78rem;
+  }
+
+  .casse-site-dialog {
+    max-block-size: 92dvh;
+    overflow-y: auto;
+  }
+
+  .casse-site-select-overlay {
+    overflow-y: auto;
+    align-items: safe center;
+  }
+
+  .casse-site-select-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .casse-site-stats-grid {
+    grid-template-columns: 1fr;
+  }
 }
