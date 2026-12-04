@@ -1015,6 +1015,10 @@ export function CasseSiteGame({ onClose }: CasseSiteGameProps) {
     let bossDefeatedThisLevel = false;
     let bossesDefeated = 0;
     let bestScore = readBestScore();
+    const initialRecord = bestScore;
+    let recordBrokenThisRun = false;
+    let recordBurstTimer = 0;
+    let recordBurstPopped = false;
     let combo = 0;
     let maxCombo = 0;
     let comboTimer = 0;
@@ -2097,6 +2101,37 @@ export function CasseSiteGame({ onClose }: CasseSiteGameProps) {
 
       elapsed += dt;
 
+      // Persist new best score live & trigger Dino Grow + Burst celebration when beating cached record
+      if (score > bestScore) {
+        bestScore = score;
+        writeBestScore(bestScore);
+      }
+      if (initialRecord > 0 && !recordBrokenThisRun && score > initialRecord) {
+        recordBrokenThisRun = true;
+        recordBurstTimer = prefersReducedMotion ? 0.6 : 1.4;
+        recordBurstPopped = false;
+        dino.invulnTimer = Math.max(dino.invulnTimer, 1.8);
+        bannerText = `🏆 RECORD BATTU ! (${score} PTS)`;
+        bannerTimer = 3.2;
+        sound.playTakssirActivate();
+      }
+      if (recordBurstTimer > 0) {
+        recordBurstTimer = Math.max(0, recordBurstTimer - dt);
+        if (recordBurstTimer <= 0.55 && !recordBurstPopped) {
+          recordBurstPopped = true;
+          sound.playVictory();
+          triggerShake(0.24, 9);
+          addShockwave(dino.x + dino.width / 2, dino.y, 190, '#facc15');
+          spawnParticles(dino.x + dino.width / 2, dino.y, '#facc15', 28);
+          addFloatingText(
+            dino.x + 20,
+            dino.y - 60,
+            '💥 NOUVEAU RECORD !',
+            '#facc15',
+          );
+        }
+      }
+
       // Explicit per-level destruction goal progression + Boss gate on Boss levels
       if (levelBricksBroken >= levelBrickGoal) {
         if (isBossLevel(level) && !boss.active && !bossDefeatedThisLevel) {
@@ -2976,6 +3011,18 @@ export function CasseSiteGame({ onClose }: CasseSiteGameProps) {
       const dx = dino.x;
       const dy = dino.y;
       ctx.save();
+
+      if (recordBurstTimer > 0 && !prefersReducedMotion) {
+        const scale =
+          recordBurstTimer > 0.55
+            ? 1 + ((1.4 - recordBurstTimer) / 0.85) * 1.35
+            : 1 + (recordBurstTimer / 0.55) * 0.35;
+        const pivotX = dx + dino.width / 2;
+        const pivotY = groundY;
+        ctx.translate(pivotX, pivotY);
+        ctx.scale(scale, scale);
+        ctx.translate(-pivotX, -pivotY);
+      }
 
       // Smash Dash crisp afterimage silhouettes
       if (dashTimer > 0 && !prefersReducedMotion) {
