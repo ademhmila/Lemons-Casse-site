@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "slot": 1,
+  "slug": "casse-site-dino-breaker",
+  "title": {
+    "fr": "Casse-Site : Dino Breaker",
+    "en": "Site-Breaker: Dino Breaker",
+    "ar": "كاسّر الموقع: دينو بريكر"
+  },
+  "subtitle": {
+    "fr": "Pulvérise les briques du web, fissures le sol et brise l'écran !",
+    "en": "Smash web bricks, crack the floor, and shatter the screen!",
+    "ar": "حطّم طوب الويب، شقّق الأرضية وكسّر الشاشة!"
+  },
+  "sponsor": "Lemons Studio",
+  "accentColor": "#facc15",
+  "controlsHint": "Arrows / WASD + Space + Shift (or Touch)",
+  "entryPath": "/",
+  "viewport": {
+    "recommendedRatio": "16:10",
+    "minWidth": 360
+  },
+  "license": "MIT"
+}

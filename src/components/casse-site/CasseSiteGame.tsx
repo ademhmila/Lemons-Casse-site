@@ -768,6 +768,17 @@ export function CasseSiteGame({ onClose }: CasseSiteGameProps) {
   const [isMuted, setIsMuted] = useState(false);
   const [report, setReport] = useState<GameReport | null>(null);
   const [runId, setRunId] = useState(0);
+  const [museumPlayerName, setMuseumPlayerName] = useState<string | null>(() => {
+    return window.ChronosAtari?.getSquad()?.localPlayer?.name ?? null;
+  });
+
+  useEffect(() => {
+    const api = window.ChronosAtari;
+    if (!api) return;
+    return api.onSquadUpdate((squad) => {
+      setMuseumPlayerName(squad.localPlayer?.name ?? null);
+    });
+  }, []);
 
   const handleExit = useCallback(() => {
     const dialog = dialogRef.current;
@@ -1793,6 +1804,12 @@ export function CasseSiteGame({ onClose }: CasseSiteGameProps) {
         healed ? `+${bonus} • +1 ❤️ !` : `+${bonus} !`,
         '#4ade80',
       );
+      window.ChronosAtari?.submitScore(score);
+      window.ChronosAtari?.emitEvent('boss_defeated', {
+        level,
+        boss: boss.personality.name,
+        score,
+      });
       advanceToLevel(
         level + 1,
         `🏆 ${boss.personality.name} VAINCU ! ÉVOLUTION NV.${level + 1} !`,
@@ -1843,6 +1860,13 @@ export function CasseSiteGame({ onClose }: CasseSiteGameProps) {
         bestScore = score;
         writeBestScore(bestScore);
       }
+
+      window.ChronosAtari?.submitScore(score);
+      window.ChronosAtari?.emitEvent(outcome, {
+        score,
+        level,
+        bossesDefeated,
+      });
 
       setReport({
         outcome,
@@ -2115,6 +2139,8 @@ export function CasseSiteGame({ onClose }: CasseSiteGameProps) {
         bannerTimer = 3.2;
         sound.playTakssirActivate();
         addFloatingText(dino.x + 18, dino.y - 24, '🏆 RECORD BATTU !', '#facc15');
+        window.ChronosAtari?.submitScore(score);
+        window.ChronosAtari?.emitEvent('record_broken', { score });
       }
       if (recordBurstTimer > 0) {
         recordBurstTimer = Math.max(0, recordBurstTimer - dt);
@@ -4101,7 +4127,9 @@ export function CasseSiteGame({ onClose }: CasseSiteGameProps) {
             🦖 Nuit de l&apos;Info 2026 • Casse-Site
           </span>
           <h1 className="casse-site-select-title">
-            Bienvenue dans Dino Breaker
+            {museumPlayerName
+              ? `Bienvenue ${museumPlayerName} dans Dino Breaker`
+              : 'Bienvenue dans Dino Breaker'}
           </h1>
           <p className="casse-site-select-sub">
             Casse les briques du web, esquive les obstacles, déclenche le mode
