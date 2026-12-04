@@ -756,6 +756,12 @@ export function CasseSiteGame({ onClose }: CasseSiteGameProps) {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const soundRef = useRef<RetroSoundEngine | null>(null);
   const isMutedRef = useRef(false);
+  const touchActionsRef = useRef<{
+    jump: () => void;
+    setCrouch: (active: boolean) => void;
+    dash: () => void;
+    shoot: () => void;
+  } | null>(null);
 
   const [started, setStarted] = useState(false);
   const [character, setCharacter] = useState<CharacterGender | null>(null);
@@ -862,7 +868,7 @@ export function CasseSiteGame({ onClose }: CasseSiteGameProps) {
       }
     }
 
-    const BASE_DINO_X = 96;
+    let BASE_DINO_X = window.innerWidth < 520 ? 44 : 96;
     let viewportW = window.innerWidth;
     let viewportH = window.innerHeight;
     let groundY = Math.max(320, viewportH - 96);
@@ -953,7 +959,11 @@ export function CasseSiteGame({ onClose }: CasseSiteGameProps) {
     const resizeCanvas = () => {
       viewportW = window.innerWidth;
       viewportH = window.innerHeight;
-      groundY = Math.max(320, viewportH - 96);
+      BASE_DINO_X = viewportW < 520 ? 44 : 96;
+      groundY =
+        viewportW <= 900
+          ? Math.max(240, viewportH - 120)
+          : Math.max(320, viewportH - 96);
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
       canvas.width = Math.floor(viewportW * dpr);
@@ -1882,6 +1892,42 @@ export function CasseSiteGame({ onClose }: CasseSiteGameProps) {
       finishGame('gameover');
     };
 
+    let touchCrouch = false;
+
+    const triggerJump = () => {
+      if (phase !== 'playing' || shatterTransition.active) return;
+      if (dino.onGround) {
+        dino.vy = -785;
+        dino.onGround = false;
+        dino.crouching = false;
+        dino.slamming = false;
+        sound.playJump();
+        spawnParticles(dino.x + 18, groundY, '#94a3b8', 5);
+      }
+    };
+
+    const triggerDash = () => {
+      if (phase !== 'playing' || shatterTransition.active) return;
+      if (dashCooldown <= 0 && dashTimer <= 0) {
+        dashTimer = 0.22;
+        dashArmorTimer = DASH_ARMOR_DURATION;
+        dashCooldown = DASH_COOLDOWN;
+        sound.playTakssirActivate();
+        triggerShake(0.14, 6);
+        spawnParticles(dino.x, dino.y + dino.height / 2, '#facc15', 10);
+        addFloatingText(dino.x + 16, dino.y - 16, '⚡ SMASH DASH !', '#facc15');
+      }
+    };
+
+    touchActionsRef.current = {
+      jump: triggerJump,
+      setCrouch: (active: boolean) => {
+        touchCrouch = active;
+      },
+      dash: triggerDash,
+      shoot: () => fireShot(),
+    };
+
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.code === 'Escape') {
         handleExit();
@@ -1903,27 +1949,12 @@ export function CasseSiteGame({ onClose }: CasseSiteGameProps) {
 
       keysDown.add(code);
 
-      if ((code === 'ArrowUp' || key === 'w') && dino.onGround) {
-        dino.vy = -785;
-        dino.onGround = false;
-        dino.crouching = false;
-        dino.slamming = false;
-        sound.playJump();
-        spawnParticles(dino.x + 18, groundY, '#94a3b8', 5);
+      if (code === 'ArrowUp' || key === 'w') {
+        triggerJump();
       }
 
-      if (
-        (code === 'ShiftLeft' || code === 'ShiftRight' || code === 'KeyE') &&
-        dashCooldown <= 0 &&
-        dashTimer <= 0
-      ) {
-        dashTimer = 0.22;
-        dashArmorTimer = DASH_ARMOR_DURATION;
-        dashCooldown = DASH_COOLDOWN;
-        sound.playTakssirActivate();
-        triggerShake(0.14, 6);
-        spawnParticles(dino.x, dino.y + dino.height / 2, '#facc15', 10);
-        addFloatingText(dino.x + 16, dino.y - 16, '⚡ SMASH DASH !', '#facc15');
+      if (code === 'ShiftLeft' || code === 'ShiftRight' || code === 'KeyE') {
+        triggerDash();
       }
 
       if (code === 'Space' || code === 'Enter') {
@@ -2102,7 +2133,8 @@ export function CasseSiteGame({ onClose }: CasseSiteGameProps) {
       }
 
       // Dino movement & Ground Slam Shockwave
-      const wantsCrouch = keysDown.has('ArrowDown') || keysDown.has('KeyS');
+      const wantsCrouch =
+        touchCrouch || keysDown.has('ArrowDown') || keysDown.has('KeyS');
       if (dino.onGround) {
         dino.crouching = wantsCrouch;
         dino.slamming = false;
@@ -3847,16 +3879,14 @@ export function CasseSiteGame({ onClose }: CasseSiteGameProps) {
         ctx.fillText(bannerText, Math.round(viewportW / 2), by, bw - 20);
       }
 
-      // Bottom Controls Hint (responsive compact text + maxWidth guard)
-      const hintText =
-        viewportW < 520
-          ? '↑ Saut • ↓ Slam • Shift Dash • Espace Tir'
-          : viewportW < 760
-            ? '↑: Saut | ↓: Slam | Shift/E: Dash | Espace/Clic: Tir | B: Boss'
-            : '↑/W: Saut | ↓/S: Crouch/Slam | Shift/E: Smash Dash | Espace/Clic: Tir | B: Boss | Échap: Quitter';
-      ctx.fillStyle = 'rgba(226, 232, 240, 0.88)';
-      ctx.font = '12px ui-monospace, SFMono-Regular, Menlo, monospace';
-      ctx.fillText(hintText, Math.round(viewportW / 2), viewportH - 18, viewportW - 24);
+      // Bottom Controls Hint on desktop screens only
+      if (viewportW > 900) {
+        const hintText =
+          '↑/W: Saut | ↓/S: Crouch/Slam | Shift/E: Smash Dash | Espace/Clic: Tir | B: Boss | Échap: Quitter';
+        ctx.fillStyle = 'rgba(226, 232, 240, 0.88)';
+        ctx.font = '12px ui-monospace, SFMono-Regular, Menlo, monospace';
+        ctx.fillText(hintText, Math.round(viewportW / 2), viewportH - 18, viewportW - 24);
+      }
 
       // R2: Screen-Shatter Level Transition Overlay
       if (shatterTransition.active) {
@@ -3959,6 +3989,7 @@ export function CasseSiteGame({ onClose }: CasseSiteGameProps) {
       window.removeEventListener('blur', onWindowBlur);
       document.removeEventListener('visibilitychange', onVisibilityChange);
       canvas.removeEventListener('pointerdown', onCanvasPointerDown);
+      touchActionsRef.current = null;
       snapshotCanvas.width = 0;
       snapshotCanvas.height = 0;
       soundRef.current?.dispose();
@@ -4081,6 +4112,60 @@ export function CasseSiteGame({ onClose }: CasseSiteGameProps) {
         >
           ⌂ Accueil
         </button>
+      </div>
+
+      <div className="casse-site-touch-controls" aria-label="Contrôles tactiles">
+        <div className="casse-site-touch-group">
+          <button
+            type="button"
+            className="casse-site-touch-btn"
+            onPointerDown={(e) => {
+              e.preventDefault();
+              touchActionsRef.current?.jump();
+            }}
+          >
+            <span>⬆️</span>
+            <span>Saut</span>
+          </button>
+          <button
+            type="button"
+            className="casse-site-touch-btn"
+            onPointerDown={(e) => {
+              e.preventDefault();
+              touchActionsRef.current?.setCrouch(true);
+            }}
+            onPointerUp={() => touchActionsRef.current?.setCrouch(false)}
+            onPointerCancel={() => touchActionsRef.current?.setCrouch(false)}
+            onPointerLeave={() => touchActionsRef.current?.setCrouch(false)}
+          >
+            <span>⬇️</span>
+            <span>Slam</span>
+          </button>
+        </div>
+        <div className="casse-site-touch-group">
+          <button
+            type="button"
+            className="casse-site-touch-btn casse-site-touch-btn--dash"
+            onPointerDown={(e) => {
+              e.preventDefault();
+              touchActionsRef.current?.dash();
+            }}
+          >
+            <span>⚡</span>
+            <span>Dash</span>
+          </button>
+          <button
+            type="button"
+            className="casse-site-touch-btn casse-site-touch-btn--fire"
+            onPointerDown={(e) => {
+              e.preventDefault();
+              touchActionsRef.current?.shoot();
+            }}
+          >
+            <span>🔥</span>
+            <span>Tir</span>
+          </button>
+        </div>
       </div>
 
       <dialog

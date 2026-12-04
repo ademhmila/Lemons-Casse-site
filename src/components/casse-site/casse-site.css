@@ -308,6 +308,128 @@
   color: #cbd5e1;
 }
 
+/* Mobile Touch Controls */
+.casse-site-touch-controls {
+  display: none;
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  z-index: 10000;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.casse-site-touch-group {
+  display: flex;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.casse-site-touch-btn {
+  pointer-events: auto;
+  touch-action: none;
+  min-width: 62px;
+  min-height: 52px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  border: 2px solid rgba(56, 189, 248, 0.55);
+  background: rgba(15, 23, 42, 0.84);
+  color: #f8fafc;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.8rem;
+  font-weight: 800;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  backdrop-filter: blur(6px);
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.08s ease, background-color 0.1s ease;
+}
+
+.casse-site-touch-btn:active {
+  transform: scale(0.93);
+  background: rgba(30, 41, 59, 0.98);
+}
+
+.casse-site-touch-btn--fire {
+  border-color: rgba(250, 204, 21, 0.75);
+  color: #facc15;
+}
+
+.casse-site-touch-btn--dash {
+  border-color: rgba(249, 115, 22, 0.75);
+  color: #fb923c;
+}
+
+@media (max-width: 900px), (pointer: coarse) {
+  .casse-site-touch-controls {
+    display: flex;
+  }
+}
+
+@media (max-width: 640px) {
+  .casse-site-hud-controls {
+    top: 10px;
+    right: 12px;
+    gap: 6px;
+  }
+
+  .casse-site-hud-btn {
+    min-width: 36px;
+    min-height: 34px;
+    padding: 5px 10px;
+    font-size: 0.78rem;
+  }
+
+  .casse-site-select-card {
+    padding: 20px 16px;
+    gap: 14px;
+  }
+
+  .casse-site-select-title {
+    font-size: 1.3rem;
+  }
+
+  .casse-site-select-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .casse-site-char-btn {
+    flex-direction: row;
+    text-align: left;
+    padding: 14px;
+    gap: 12px;
+  }
+
+  .casse-site-char-emoji {
+    font-size: 1.85rem;
+  }
+
+  .casse-site-dialog-body {
+    padding: 18px 16px;
+    gap: 14px;
+  }
+
+  .casse-site-stats-grid {
+    grid-template-columns: repeat(auto-fit, minmax(105px, 1fr));
+  }
+
+  .casse-site-dialog-actions {
+    justify-content: stretch;
+  }
+
+  .casse-site-dialog-actions .casse-site-btn {
+    flex: 1 1 100%;
+    min-height: 44px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .casse-site-char-btn:hover {
     transform: none;
