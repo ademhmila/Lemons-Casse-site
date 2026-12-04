@@ -2108,24 +2108,52 @@ export function CasseSiteGame({ onClose }: CasseSiteGameProps) {
       }
       if (initialRecord > 0 && !recordBrokenThisRun && score > initialRecord) {
         recordBrokenThisRun = true;
-        recordBurstTimer = prefersReducedMotion ? 0.6 : 1.4;
+        recordBurstTimer = prefersReducedMotion ? 0.6 : 1.25;
         recordBurstPopped = false;
-        dino.invulnTimer = Math.max(dino.invulnTimer, 1.8);
+        dino.invulnTimer = Math.max(dino.invulnTimer, 2.0);
         bannerText = `🏆 RECORD BATTU ! (${score} PTS)`;
         bannerTimer = 3.2;
         sound.playTakssirActivate();
+        addFloatingText(dino.x + 18, dino.y - 24, '🏆 RECORD BATTU !', '#facc15');
       }
       if (recordBurstTimer > 0) {
         recordBurstTimer = Math.max(0, recordBurstTimer - dt);
-        if (recordBurstTimer <= 0.55 && !recordBurstPopped) {
+        if (recordBurstTimer <= 0.7 && !recordBurstPopped) {
           recordBurstPopped = true;
+          sound.playScreenShatter();
           sound.playVictory();
-          triggerShake(0.24, 9);
-          addShockwave(dino.x + dino.width / 2, dino.y, 190, '#facc15');
-          spawnParticles(dino.x + dino.width / 2, dino.y, '#facc15', 28);
+          triggerShake(0.28, 10);
+          const burstCx = dino.x + dino.width / 2;
+          const burstCy = dino.y - dino.height * 0.4;
+          addShockwave(burstCx, burstCy, 220, '#facc15');
+          spawnParticles(burstCx, burstCy, '#4ade80', 22);
+          spawnParticles(burstCx, burstCy, '#facc15', 18);
+          for (let si = 0; si < 10; si++) {
+            if (shards.length >= 36) shards.shift();
+            const angle = (Math.PI * 2 * si) / 10 + (Math.random() - 0.5) * 0.3;
+            const mag = 170 + Math.random() * 190;
+            shards.push({
+              x: burstCx,
+              y: burstCy,
+              vx: Math.cos(angle) * mag,
+              vy: Math.sin(angle) * mag - 120,
+              rot: Math.random() * Math.PI,
+              vRot: (Math.random() - 0.5) * 16,
+              life: 0.75 + Math.random() * 0.25,
+              maxLife: 1.0,
+              color: si % 2 === 0 ? '#4ade80' : '#facc15',
+              sideColor: si % 2 === 0 ? '#15803d' : '#a16207',
+              points: [
+                { x: -11, y: -7 },
+                { x: 10, y: -9 },
+                { x: 12, y: 7 },
+                { x: -7, y: 9 },
+              ],
+            });
+          }
           addFloatingText(
             dino.x + 20,
-            dino.y - 60,
+            dino.y - 72,
             '💥 NOUVEAU RECORD !',
             '#facc15',
           );
@@ -3013,10 +3041,14 @@ export function CasseSiteGame({ onClose }: CasseSiteGameProps) {
       ctx.save();
 
       if (recordBurstTimer > 0 && !prefersReducedMotion) {
+        // Brief invisible shatter pause right after bursting (0.70 -> 0.45)
+        if (recordBurstTimer <= 0.7 && recordBurstTimer > 0.45) {
+          return;
+        }
         const scale =
-          recordBurstTimer > 0.55
-            ? 1 + ((1.4 - recordBurstTimer) / 0.85) * 1.35
-            : 1 + (recordBurstTimer / 0.55) * 0.35;
+          recordBurstTimer > 0.7
+            ? 1 + ((1.25 - recordBurstTimer) / 0.55) * 1.8
+            : 1 + (recordBurstTimer / 0.45) * 0.28;
         const pivotX = dx + dino.width / 2;
         const pivotY = groundY;
         ctx.translate(pivotX, pivotY);
