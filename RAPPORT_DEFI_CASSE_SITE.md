@@ -52,8 +52,10 @@ Plutôt que de « casser son clavier », nous avons transformé ce symbole de la
 
 ### Bonus, Pièges & Feedback
 - **Jauge `TAKSSIR %` & Power-ups :** Boule de démolition (`🔨`), Triple Tir (`⚡`), Super Laser (`🔥`) et Protection (`🛡️`), équilibrés avec des pièges tirables (`💣`, `☣️`) pour maintenir un vrai challenge.
+- **Célébration « Record Pulvérisé » (`localStorage`) :** À chaque nouvelle partie, si le joueur bat son meilleur score mémorisé, le Dinosaure gonfle rapidement jusqu'à `2.8x` puis éclate en `10` fragments lumineux avec onde de choc et protection temporaire avant de reprendre sa course.
 - **Audio 8-bit 100 % Web Audio API :** Synthèse temps réel dans [src/components/casse-site/soundEffects.ts](src/components/casse-site/soundEffects.ts) (saut, laser, explosion, alerte météorite, bris de verre, slam, boss, victoire, game over) sans aucun fichier audio externe, avec bouton Mute (`🔊 Son` / `🔇 Muet`).
 - **Rapport de Démolition :** Modale `<dialog>` en fin de partie affichant le score, le record (`localStorage`), le niveau atteint, le nombre de boss vaincus et le détail des briques détruites.
+- **Intégration CHRONOS 2046 (Atari Arcade) :** Compatibilité `iframe` prête à l'emploi avec le musée 3D multijoueur CHRONOS 2046 via `window.ChronosAtari` (envoi automatique du score et des événements, et affichage du pseudo du joueur lorsqu'il joue depuis la borne Atari).
 
 ---
 
@@ -66,6 +68,7 @@ Plutôt que de « casser son clavier », nous avons transformé ce symbole de la
   - [src/components/casse-site/CasseSiteGame.tsx](src/components/casse-site/CasseSiteGame.tsx) : Boucle `requestAnimationFrame` (`deltaTime`), rendu 3D extrudé, grille perspective, fissures au sol, *Screen-Shatter*, physique, IA des boss et modale de fin.
   - [src/components/casse-site/casse-site.css](src/components/casse-site/casse-site.css) : Styles de l'interface, écrans d'accueil/sélection et `<dialog>`.
   - [src/components/casse-site/soundEffects.ts](src/components/casse-site/soundEffects.ts) : Synthétiseur rétro 8-bit Web Audio API.
+  - [vercel.json](vercel.json), [public/chronos-arcade.json](public/chronos-arcade.json), [public/chronos-bridge.js](public/chronos-bridge.js), [src/types/chronos-atari.d.ts](src/types/chronos-atari.d.ts) & [public/atari-test.html](public/atari-test.html) : Intégration `iframe` + `postMessage` pour la borne Atari CHRONOS 2046.
 
 ---
 
