@@ -3,6 +3,8 @@
 **Événement :** Nuit de l'Info 2026  
 **Défi :** Casse-Site (apporté par le hub *UPPA - Département Informatique*)  
 **Équipe :** Lemons Studio  
+**Lien du site hébergé :** https://lemons-casse-site.vercel.app/  
+**Dépôt GitHub :** https://github.com/ademhmila/Lemons-Casse-site  
 **Contact restitution (en cas de besoin) :** `nathan.bechtel@capgemini.com`
 
 ---
@@ -30,15 +32,17 @@ Plutôt que de « casser son clavier », nous avons transformé ce symbole de la
 
 ## 3. Mécaniques de Jeu & Expérience Utilisateur
 
-### Prise en main immédiate (100 % Clavier ou Souris)
+### Prise en main immédiate (Clavier, Souris & Mobile Tactile)
 - **Accueil direct :** Écran **Bienvenue → `▶ START`**, suivi du choix de personnage (**Homme** avec masque cyber ou **Femme** avec bandeau ninja).
-- **Contrôles :**
+- **Contrôles Desktop :**
   - `↑` / `W` : Saut (fissure le sol à l'atterrissage).
   - `↓` / `S` : *Crouch* au sol pour esquiver les ennemis volants (`Spam Bot`, `Phishing`), ou *Slam* en plein saut pour écraser le sol.
   - `Espace` / `Entrée` : Tir avec **visée automatique intelligente** (priorité rouge sur les menaces proches devant le joueur, puis ciblage automatique des briques et du Boss) — jouable à deux mains au clavier sans toucher la souris.
   - `Clic gauche` : Tir orienté librement vers le curseur.
   - `Shift` / `E` : *Smash Dash* pour traverser et briser les obstacles.
   - `B` : Raccourci démo jury pour faire apparaître le Boss instantanément.
+- **Version Mobile & Tactile (Responsive) :**
+  - Interface adaptée aux smartphones et tablettes avec boutons tactiles dédiés (`⬆️ Saut`, `⬇️ Slam`, `⚡ Dash`, `🔥 Tir`), HUD redimensionné et cartes/modales responsives.
 
 ### Progression, Niveau & Boss
 - **Objectifs par niveau (`OBJECTIF`) :** Chaque niveau affiche une barre de progression claire dans le HUD (ex. `20` briques au Niveau 1, `28` au Niveau 2, etc.).
